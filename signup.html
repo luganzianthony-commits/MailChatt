@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your account</title>
+<style>
+:root{--bg:#eef3ef;--card:#fff;--ink:#12281d;--mute:#587063;--line:#d3dfd7;--g:#128c4a;--on:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a14;--card:#16271e;--ink:#e6f4ec;--mute:#9bb5a6;--line:#2b4235;--g:#3ed17f;--on:#0e1a14;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--g);color:var(--on);padding:14px 16px;font-weight:800;font-size:1.3rem}
+main{max-width:420px;margin:24px auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{color:var(--mute);margin:4px 0 12px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px}
+#code{font-size:1.6rem;letter-spacing:8px;text-align:center}
+button{width:100%;font:inherit;font-weight:700;padding:12px;border-radius:8px;border:0;background:var(--g);color:var(--on);cursor:pointer;margin-top:16px}
+button.link{background:none;color:var(--g);margin-top:8px}
+button:disabled{opacity:.6}
+#err{color:#c0392b;min-height:1.4em;margin:8px 0 0}
+.id{font-size:2rem;font-weight:800;letter-spacing:3px;color:var(--g);text-align:center}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>MailChat</header>
+<main><div class="card">
+<section id="s1"><h1>Create your account</h1><p>Enter your mobile number. We will text you a verification code.</p>
+<label for="phone">Mobile number</label>
+<input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+ country code, then number">
+<button id="b1">Send code</button></section>
+
+<section id="s2" hidden><h1>Enter the code</h1><p>We sent a code to <b id="shown"></b>.</p>
+<label for="code">Verification code</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+<button id="b2">Verify</button>
+<button class="link" id="resend">Send a new code</button></section>
+
+<section id="s3" hidden><h1>Almost done</h1><p>Your number is verified. Add your name and a password.</p>
+<label for="name">Full name</label><input id="name" autocomplete="name">
+<label for="pw">Password (8 characters or more)</label><input id="pw" type="password" autocomplete="new-password">
+<button id="b3">Create account</button></section>
+
+<section id="s4" hidden><h1>Welcome!</h1><p>Your account is ready. This is your ChatID. Share it so people can message you.</p>
+<div class="id" id="chat"></div></section>
+
+<p id="err" role="alert"></p>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+let phone = '', token = '';
+const show = n => { [1,2,3,4].forEach(i => $('s'+i).hidden = i !== n); $('err').textContent = ''; };
+async function api(path, body) {
+  const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+  return j;
+}
+async function run(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { $('err').textContent = e.message; }
+  btn.disabled = false;
+}
+async function sendCode() {
+  phone = $('phone').value.replace(/\s/g, '');
+  await api('send-code', { phone });
+  $('shown').textContent = phone; $('code').value = ''; show(2); $('code').focus();
+}
+$('b1').onclick = () => run($('b1'), sendCode);
+$('resend').onclick = () => run($('resend'), async () => { await sendCode(); $('err').textContent = 'A new code was sent.'; });
+$('b2').onclick = () => run($('b2'), async () => { token = (await api('verify', { phone, code: $('code').value.trim() })).token; show(3); });
+$('b3').onclick = () => run($('b3'), async () => {
+  const r = await api('register', { token, name: $('name').value, password: $('pw').value });
+  $('chat').textContent = r.chatId.replace(/(\d{4})(\d+)/, '$1 $2'); show(4);
+});
+</script>
+</body>
+</html>
